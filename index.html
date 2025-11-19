@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Simple Tic‑Tac‑Toe</title>
+  <style>
+    :root{
+      --bg:#f3f7ff;
+      --card:#ffffff;
+      --accent:#3b82f6;
+      --muted:#6b7280;
+      --win:#10b981;
+    }
+    html,body{height:100%;}
+    body{
+      margin:0;display:flex;align-items:center;justify-content:center;
+      font-family:Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial;
+      background: linear-gradient(180deg,var(--bg),#eef6ff 60%);
+      color:#111827;
+      padding:24px;
+    }
+    .card{
+      background:var(--card);
+      border-radius:12px;
+      box-shadow:0 8px 30px rgba(15,23,42,0.08);
+      padding:20px;
+      width:360px;
+      max-width:95vw;
+    }
+    h1{font-size:20px;margin:0 0 8px}
+    .meta{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+    .status{font-weight:600}
+    .score{font-size:13px;color:var(--muted)}
+
+    .board{
+      display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0;
+    }
+    .cell{ color:#000;
+      background:linear-gradient(180deg,#fff,#f7fbff);
+      border-radius:8px;height:96px;display:flex;align-items:center;justify-content:center;font-size:40px;font-weight:700;cursor:pointer;
+      user-select:none;box-shadow:0 4px 8px rgba(2,6,23,0.04);transition:transform .08s ease, box-shadow .08s ease;
+    }
+    .cell:hover{transform:translateY(-3px);box-shadow:0 8px 20px rgba(2,6,23,0.08)}
+    .cell.disabled{cursor:not-allowed;opacity:0.9}
+    .cell.win{background:linear-gradient(90deg, rgba(16,185,129,.12), rgba(59,130,246,.06));outline:3px solid rgba(59,130,246,0.12)}
+
+    .controls{display:flex;justify-content:space-between;gap:8px}
+    button{background:var(--accent);border:none;color:white;padding:8px 12px;border-radius:8px;font-weight:600;cursor:pointer}
+    .btn-ghost{background:transparent;color:var(--accent);border:1px solid rgba(59,130,246,0.12)}
+    .small{padding:6px 10px;font-size:14px}
+
+    .footer{display:flex;justify-content:space-between;align-items:center;margin-top:12px;font-size:13px;color:var(--muted)}
+
+    @media (max-width:420px){.cell{height:72px;font-size:34px}}
+  </style>
+</head>
+<body>
+  <main class="card" role="application" aria-label="Tic Tac Toe game">
+    <div class="meta">
+      <div>
+        <h1>Simple Tic‑Tac‑Toe</h1>
+        <div class="score">Player X vs O — first to click starts</div>
+      </div>
+      <div class="status" id="status">Turn: X</div>
+    </div>
+
+    <div class="board" id="board" role="grid" aria-label="tic tac toe board">
+      <!-- 9 cells inserted by JS -->
+    </div>
+
+    <div class="controls">
+      <button id="restart">Restart</button>
+      <button id="resetScore" class="btn-ghost small">Reset Score</button>
+    </div>
+
+    <div class="footer">
+      <div id="scoreboard">X: 0 • O: 0 • Draws: 0</div>
+      <div style="font-size:12px;color:var(--muted)">Click a cell to play</div>
+    </div>
+  </main>
+
+  <script>
+    // Simple Tic-Tac-Toe (two player, local)
+    const boardEl = document.getElementById('board');
+    const statusEl = document.getElementById('status');
+    const restartBtn = document.getElementById('restart');
+    const resetScoreBtn = document.getElementById('resetScore');
+    const scoreboardEl = document.getElementById('scoreboard');
+
+    let board = Array(9).fill('');
+    let current = 'X';
+    let running = true;
+    let scores = { X: 0, O: 0, D: 0 };
+
+    const wins = [
+      [0,1,2],[3,4,5],[6,7,8],
+      [0,3,6],[1,4,7],[2,5,8],
+      [0,4,8],[2,4,6]
+    ];
+
+    // create cells
+    for(let i=0;i<9;i++){
+      const c = document.createElement('button');
+      c.className = 'cell';
+      c.setAttribute('data-index', i);
+      c.setAttribute('role','button');
+      c.setAttribute('aria-label','cell '+(i+1));
+      c.addEventListener('click', handleClick);
+      boardEl.appendChild(c);
+    }
+
+    function handleClick(e){
+      if(!running) return;
+      const idx = Number(e.currentTarget.dataset.index);
+      if(board[idx]) return; // already taken
+
+      board[idx] = current;
+      e.currentTarget.textContent = current;
+      e.currentTarget.classList.add('disabled');
+
+      const result = checkWin();
+      if(result.win){
+        endGame(result);
+        return;
+      }
+      if(isDraw()){
+        scores.D++;
+        updateScoreboard();
+        statusEl.textContent = 'Draw!';
+        running = false;
+        return;
+      }
+      current = current === 'X' ? 'O' : 'X';
+      statusEl.textContent = 'Turn: ' + current;
+    }
+
+    function checkWin(){
+      for(const combo of wins){
+        const [a,b,c] = combo;
+        if(board[a] && board[a] === board[b] && board[b] === board[c]){
+          return { win:true, player: board[a], combo };
+        }
+      }
+      return { win:false };
+    }
+
+    function isDraw(){
+      return board.every(cell => cell !== '');
+    }
+
+    function endGame({player, combo}){
+      running = false;
+      statusEl.textContent = 'Winner: ' + player;
+      scores[player]++;
+      updateScoreboard();
+      // highlight win
+      combo.forEach(i => {
+        const cell = boardEl.querySelector('[data-index="'+i+'"]');
+        if(cell) cell.classList.add('win');
+      });
+    }
+
+    function updateScoreboard(){
+      scoreboardEl.textContent = `X: ${scores.X} • O: ${scores.O} • Draws: ${scores.D}`;
+    }
+
+    function resetBoard(){
+      board = Array(9).fill('');
+      current = 'X';
+      running = true;
+      statusEl.textContent = 'Turn: ' + current;
+      const cells = boardEl.querySelectorAll('.cell');
+      cells.forEach(c => { c.textContent = ''; c.classList.remove('disabled','win'); });
+    }
+
+    restartBtn.addEventListener('click', ()=>{ resetBoard(); });
+    resetScoreBtn.addEventListener('click', ()=>{ scores = {X:0,O:0,D:0}; updateScoreboard(); resetBoard(); });
+
+    // keyboard support: numbers 1-9 to place in cells
+    window.addEventListener('keydown', (e)=>{
+      if(!running) return;
+      const key = e.key;
+      if(key >= '1' && key <= '9'){
+        const idx = Number(key)-1;
+        const cell = boardEl.querySelector('[data-index="'+idx+'"]');
+        if(cell) cell.click();
+      }
+    });
+
+    // initial render
+    updateScoreboard();
+  </script>
+</body>
+</html>
